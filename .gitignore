@@ -1,0 +1,10 @@
+config.json
+config.json.tmp
+players_cache.json
+python_path.txt
+selftest.json
+sensors.txt
+dashboard.log
+*.bak
+LibreHardwareMonitor/
+__pycache__/

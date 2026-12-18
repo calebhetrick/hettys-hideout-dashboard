@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hetty's Hideout</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face { font-family: "Shoulders"; src: url("fonts/BigShouldersDisplay.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Barlow SC"; src: url("fonts/BarlowSemiCondensed-Regular.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Barlow SC"; src: url("fonts/BarlowSemiCondensed-Medium.woff2") format("woff2"); font-weight: 500; }
+@font-face { font-family: "Barlow SC"; src: url("fonts/BarlowSemiCondensed-SemiBold.woff2") format("woff2"); font-weight: 600; }
+
+:root {
+  --night: #05061a;
+  --ice: #00e5ff;
+  --azure: #3d8bff;
+  --violet: #963cff;
+  --orchid: #ff3cc8;
+  --frost: #eef3ff;
+  --mist: #a9b4d6;
+}
+html, body { margin: 0; height: 100%; background: var(--night); overflow: hidden; }
+body.idle, body.idle * { cursor: none !important; }
+#stage {
+  position: absolute; left: 0; top: 0; width: 1920px; height: 480px;
+  transform-origin: 0 0; color: var(--frost);
+  font-family: "Barlow SC", sans-serif; font-weight: 500;
+}
+canvas#sky { position: absolute; inset: 0; width: 1920px; height: 480px; }
+.z { position: absolute; text-shadow: 0 2px 18px rgba(5, 6, 26, .85); }
+
+/* temperatures */
+.temp { top: 34px; width: 330px; }
+.temp.cpu { left: 48px; }
+.temp.gpu { left: 388px; }
+.temp .name { font-size: 26px; font-weight: 600; letter-spacing: .02em; display: flex; align-items: center; gap: 10px; }
+.temp .name i { width: 26px; height: 4px; border-radius: 2px; display: inline-block; }
+.temp.cpu .name i { background: var(--ice); box-shadow: 0 0 12px var(--ice); }
+.temp.gpu .name i { background: var(--orchid); box-shadow: 0 0 12px var(--orchid); }
+.temp .deg { font-family: "Shoulders"; font-weight: 800; font-size: 210px; line-height: .86; margin-top: 8px;
+  letter-spacing: -.01em; transition: color 1.2s; font-variant-numeric: tabular-nums; }
+.temp .deg sup { display: inline-block; font-size: 0; width: 22px; height: 22px; border: 7px solid var(--mist); border-radius: 50%; vertical-align: top; margin: 12px 0 0 8px; }
+.temp .deg.hot { color: #ffb3e9; }
+.temp .meta { margin-top: 18px; font-size: 25px; color: var(--mist); display: flex; gap: 22px; font-variant-numeric: tabular-nums; }
+.temp .meta b { color: var(--frost); font-weight: 600; }
+.load { margin-top: 14px; height: 6px; width: 290px; border-radius: 3px; background: rgba(238, 243, 255, .14); overflow: hidden; }
+.load span { display: block; height: 100%; border-radius: 3px; transition: width .9s ease; }
+.cpu .load span { background: linear-gradient(90deg, var(--ice), var(--azure)); box-shadow: 0 0 12px var(--ice); }
+.gpu .load span { background: linear-gradient(90deg, var(--violet), var(--orchid)); box-shadow: 0 0 12px var(--orchid); }
+
+/* bottom-left stats */
+.strip { left: 48px; top: 418px; display: flex; gap: 46px; font-size: 25px; color: var(--mist); font-variant-numeric: tabular-nums; }
+.strip b { color: var(--frost); font-weight: 600; margin-left: 8px; }
+
+/* clock + music */
+.clock { left: 760px; top: 22px; width: 420px; text-align: center; }
+.clock .t { font-family: "Shoulders"; font-weight: 300; font-size: 196px; line-height: .9; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+.clock .t small { font-size: 54px; font-weight: 400; margin-left: 8px; color: var(--mist); }
+.clock .d { font-size: 27px; color: var(--mist); margin-top: 4px; }
+
+.music { left: 742px; top: 316px; width: 456px; display: flex; gap: 18px; align-items: center;
+  padding: 14px 16px; border-radius: 16px; background: rgba(5, 6, 26, .42);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(169, 180, 214, .18); transition: opacity .8s; }
+.music.idle { opacity: 0; }
+.music .art { width: 84px; height: 84px; border-radius: 10px; flex: none; background: linear-gradient(135deg, var(--violet), var(--ice)); background-size: cover; background-position: center; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+.music .txt { min-width: 0; flex: 1; }
+.music .title { font-size: 27px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.music .artist { font-size: 22px; color: var(--mist); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.music .bar { margin-top: 10px; height: 3px; border-radius: 2px; background: rgba(238, 243, 255, .16); }
+.music .bar span { display: block; height: 100%; border-radius: 2px; background: var(--frost); width: 0; }
+
+/* weather */
+.wx { left: 1262px; top: 34px; width: 214px; }
+.wx .now { display: flex; align-items: flex-start; gap: 10px; }
+.wx .deg { font-family: "Shoulders"; font-weight: 700; font-size: 112px; line-height: .86; font-variant-numeric: tabular-nums; }
+.wx .icon { width: 52px; height: 52px; margin-top: 4px; }
+.wx .sum { font-size: 25px; margin-top: 14px; }
+.wx .hl { font-size: 22px; color: var(--mist); margin-top: 4px; }
+.wx .place { font-size: 22px; color: var(--mist); margin-top: 2px; }
+
+/* fantasy lineup wheel */
+.ff { left: 1500px; top: 26px; width: 392px; height: 440px; }
+.lg { display: flex; align-items: center; gap: 8px; }
+.lg button { all: unset; cursor: pointer; width: 46px; height: 40px; margin: -5px 0; border-radius: 8px; text-align: center;
+  font: 600 30px/38px "Barlow SC"; color: var(--frost); background: rgba(150, 60, 255, .28); box-shadow: inset 0 0 0 1px rgba(181, 139, 255, .6); }
+.lg button:focus-visible { outline: 2px solid var(--ice); }
+.lg .lgname { flex: 1; min-width: 0; font-size: 23px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.lg .lgcount { font-size: 19px; color: var(--mist); min-width: 44px; text-align: right; }
+.match { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; margin-top: 10px; padding-bottom: 10px;
+  border-bottom: 1px solid rgba(169, 180, 214, .22); }
+.match .side .who { font-size: 20px; color: var(--mist); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.match .side .pts { font-family: "Shoulders"; font-weight: 800; font-size: 54px; line-height: .95; font-variant-numeric: tabular-nums; }
+.match .side.opp { text-align: right; }
+.match .side.ahead .pts { color: var(--ice); text-shadow: 0 0 22px rgba(0, 229, 255, .55); }
+.match .wk { font-size: 19px; color: var(--mist); padding: 0 10px 10px; }
+.wheel { position: relative; height: 322px; margin-top: 6px; overflow: hidden;
+  -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+          mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); }
+.pl { position: absolute; left: 0; right: 0; top: 0; height: 64px; display: grid; grid-template-columns: 52px 1fr auto;
+  align-items: center; gap: 12px; transform-origin: 30% 50%; will-change: transform, opacity; }
+.pl .pos { font: 600 18px "Barlow SC"; text-align: center; padding: 4px 0; border-radius: 7px; color: #05061a; }
+.pl .pos.QB { background: #ff7bd9; } .pl .pos.RB { background: var(--ice); } .pl .pos.WR { background: #b58bff; }
+.pl .pos.TE { background: #7fb2ff; } .pl .pos.FLEX, .pl .pos.SUPER_FLEX { background: linear-gradient(90deg, var(--ice), #b58bff); }
+.pl .pos.K, .pl .pos.DEF { background: var(--mist); }
+.pl .nm { font-size: 26px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl .sub { font-size: 19px; color: var(--mist); white-space: nowrap; display: flex; align-items: center; gap: 10px; }
+.band { position: absolute; left: -8px; right: -8px; top: 125px; height: 72px; border-radius: 12px; background: rgba(150, 60, 255, .16); box-shadow: inset 0 0 0 1px rgba(181, 139, 255, .35); }
+.pl .sub.live { color: var(--ice); }
+.pl .sub.live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ice); box-shadow: 0 0 10px var(--ice); animation: pulse 1.6s infinite; }
+.pl .fp { font-family: "Shoulders"; font-weight: 700; font-size: 40px; font-variant-numeric: tabular-nums; min-width: 72px; text-align: right; }
+.pl .fp.wait { color: rgba(169, 180, 214, .55); }
+.pl .fp.live { color: var(--frost); text-shadow: 0 0 16px rgba(0, 229, 255, .6); }
+@keyframes pulse { 50% { opacity: .3; } }
+.ffmsg { margin-top: 40px; font-size: 22px; color: var(--mist); }
+
+.sig { left: 1262px; bottom: 22px; font-family: "Shoulders"; font-weight: 600; font-size: 30px; letter-spacing: .06em; color: rgba(238, 243, 255, .55); }
+
+@media (prefers-reduced-motion: reduce) { .pl .sub.live::before { animation: none; } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="sky" width="1920" height="480"></canvas>
+
+  <section class="z temp cpu">
+    <div class="name"><i></i>CPU</div>
+    <div class="deg" id="cpuT">--<sup>°</sup></div>
+    <div class="load"><span id="cpuL" style="width:0"></span></div>
+    <div class="meta"><span><b id="cpuLoad">--</b>% load</span><span><b id="cpuClk">--</b> GHz</span><span><b id="cpuW">--</b> W</span></div>
+  </section>
+
+  <section class="z temp gpu">
+    <div class="name"><i></i>GPU</div>
+    <div class="deg" id="gpuT">--<sup>°</sup></div>
+    <div class="load"><span id="gpuL" style="width:0"></span></div>
+    <div class="meta"><span><b id="gpuLoad">--</b>% load</span><span><b id="gpuClk">--</b> GHz</span><span><b id="gpuW">--</b> W</span></div>
+  </section>
+
+  <div class="z strip">
+    <span>RAM<b id="ram">--</b></span>
+    <span>VRAM<b id="vram">--</b></span>
+    <span>FPS<b id="fps">--</b></span>
+  </div>
+
+  <section class="z clock">
+    <div class="t" id="time">--:--</div>
+    <div class="d" id="date"></div>
+  </section>
+
+  <section class="z music idle" id="music">
+    <div class="art" id="art"></div>
+    <div class="txt">
+      <div class="title" id="title"></div>
+      <div class="artist" id="artist"></div>
+      <div class="bar"><span id="prog"></span></div>
+    </div>
+  </section>
+
+  <section class="z wx">
+    <div class="now"><div class="deg" id="wxT">--°</div><svg class="icon" id="wxI" viewBox="0 0 64 64"></svg></div>
+    <div class="sum" id="wxS"></div>
+    <div class="hl" id="wxHL"></div>
+    <div class="place" id="wxP"></div>
+  </section>
+
+  <section class="z ff">
+    <div class="lg"><button id="prev" aria-label="Previous league">‹</button><div class="lgname" id="lgName"></div><button id="next" aria-label="Next league">›</button><span class="lgcount" id="lgCount"></span></div>
+    <div class="match">
+      <div class="side me" id="meSide"><div class="who" id="meName">You</div><div class="pts" id="mePts">--</div></div>
+      <div class="wk" id="week"></div>
+      <div class="side opp" id="oppSide"><div class="who" id="oppName"></div><div class="pts" id="oppPts">--</div></div>
+    </div>
+    <div class="wheel" id="wheel"></div>
+  </section>
+
+  <div class="z sig">Hetty's Hideout</div>
+</div>
+
+<script>
+/* ---------- fit the 1920x480 stage to whatever window it's in ---------- */
+const stage = document.getElementById('stage');
+function fit() {
+  const s = Math.min(innerWidth / 1920, innerHeight / 480);
+  stage.style.transform = `scale(${s})`;
+  stage.style.left = (innerWidth - 1920 * s) / 2 + 'px';
+  stage.style.top = (innerHeight - 480 * s) / 2 + 'px';
+}
+addEventListener('resize', fit); fit();
+
+/* ---------- aurora: a live gauge (GPU load = energy, hottest temp = heat) ---------- */
+const sky = document.getElementById('sky');
+const gl = sky.getContext('webgl', { antialias: false, premultipliedAlpha: false });
+const FRAG = `
+precision highp float;
+uniform vec2 res; uniform float t; uniform float energy; uniform float heat;
+vec3 pal(float s){
+  s = clamp(s,0.,1.)*4.;
+  vec3 c0=vec3(0.,.898,1.), c1=vec3(0.,.55,1.), c2=vec3(.31,.34,1.), c3=vec3(.59,.235,1.), c4=vec3(1.,.235,.784);
+  if(s<1.) return mix(c0,c1,s); if(s<2.) return mix(c1,c2,s-1.); if(s<3.) return mix(c2,c3,s-2.); return mix(c3,c4,s-3.);
+}
+float h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+void main(){
+  vec2 px = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y);
+  float u = px.x/res.x*6.2831853, y = px.y, X = px.x/res.x;
+  vec3 col = mix(vec3(.016,.024,.07), vec3(.055,.03,.13), y/res.y);
+  col += vec3(.16,.07,.27)*exp(-pow((y-res.y*.98)/70.,2.))*(.6+.4*sin(X*3.14159));
+  vec3 hdr = vec3(0.);
+  for(int i=0;i<3;i++){
+    float fi=float(i);
+    float by = i==0?300.:(i==1?345.:262.);
+    float a1 = i==0?48.:(i==1?38.:30.), k1 = i==0?2.:(i==1?3.:1.), m1 = i==0?1.:(i==1?-1.:2.);
+    float a2 = i==0?22.:(i==1?18.:14.), k2 = i==0?5.:(i==1?7.:4.), m2 = i==0?-2.:(i==1?2.:-1.);
+    float ph = i==0?0.:(i==1?1.7:3.9), hup = i==0?120.:(i==1?85.:140.), st = (i==0?.85:(i==1?.65:.45));
+    float yc = by + a1*sin(k1*u+m1*t+ph) + a2*sin(k2*u+m2*t+ph*2.);
+    float d = y-yc;
+    float hu = hup*(.75+.25*sin(3.*u+2.*t+ph))*(.85+.45*energy);
+    float prof = d<0. ? exp(d/hu) : exp(-pow(d/10.,2.));
+    float edge = exp(-pow(d/7.,2.));
+    float rays = .62+.22*sin(17.*u+2.5*sin(2.*u+t)+3.*t+ph)+.12*sin(41.*u+1.5*sin(5.*u-t)-2.*t+ph*3.)+.06*sin(97.*u+t+ph);
+    float s1 = sin(u-t+ph); float pulse = .55+.45*s1*s1;
+    float inten = prof*rays*pulse*st*(.75+.55*energy);
+    float s = fract(X*.85 + fi*.22 + .12*sin(t*.5+ph));
+    s = 1.-abs(1.-2.*s);
+    s = mix(s, .75+.25*s, heat);
+    vec3 c = pal(s);
+    hdr += inten*c + edge*pulse*st*.55*(.55*c+.45);
+  }
+  // stars
+  vec2 g = floor(px/3.); float r = h21(g);
+  float star = step(.9972, r) * (.55+.45*sin(t*3.*h21(g+7.)+r*40.)) * (1.-y/res.y*.6);
+  hdr += vec3(.85,.9,1.)*star*exp(-dot(hdr,vec3(.33))*4.);
+  col += 1.-exp(-1.25*hdr);
+  col *= .82+.18*pow(sin(X*3.14159),.6);
+  col += (h21(px+t)-.5)/255.*1.5;
+  gl_FragColor = vec4(col,1.);
+}`;
+const VERT = `attribute vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }`;
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; }
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+gl.linkProgram(prog); gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const U = n => gl.getUniformLocation(prog, n);
+gl.uniform2f(U('res'), 1920, 480);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let phase = 0, last = performance.now(), energy = 0.2, heat = 0, tEnergy = 0.2, tHeat = 0;
+function draw(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  energy += (tEnergy - energy) * dt * .8; heat += (tHeat - heat) * dt * .5;
+  phase += dt * (reduced ? .05 : (.35 + 1.1 * energy)) * 0.5236; // 0.5236 rad/s = the 12 s loop pace at idle-ish
+  gl.uniform1f(U('t'), phase); gl.uniform1f(U('energy'), energy); gl.uniform1f(U('heat'), heat);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+/* ---------- clock ---------- */
+const $ = id => document.getElementById(id);
+function tick() {
+  const d = new Date();
+  let h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0');
+  const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12;
+  $('time').innerHTML = `${h}:${m}<small>${ap}</small>`;
+  $('date').textContent = d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+}
+setInterval(tick, 1000); tick();
+
+/* ---------- weather icons (simple, drawn in-line) ---------- */
+const ICON = {
+  clear: '<circle cx="32" cy="32" r="12" fill="#ffd36e"/><g stroke="#ffd36e" stroke-width="4" stroke-linecap="round"><path d="M32 6v8M32 50v8M6 32h8M50 32h8M13 13l6 6M45 45l6 6M13 51l6-6M45 19l6-6"/></g>',
+  night: '<path d="M40 10a22 22 0 1 0 14 34A18 18 0 0 1 40 10z" fill="#cfd8ff"/>',
+  cloud: '<path d="M18 46h30a11 11 0 0 0 0-22 15 15 0 0 0-29 4 9 9 0 0 0-1 18z" fill="#cfd8ff"/>',
+  rain: '<path d="M18 38h30a11 11 0 0 0 0-22 15 15 0 0 0-29 4 9 9 0 0 0-1 18z" fill="#cfd8ff"/><g stroke="#00e5ff" stroke-width="4" stroke-linecap="round"><path d="M22 46l-3 8M34 46l-3 8M46 46l-3 8"/></g>',
+  snow: '<path d="M18 38h30a11 11 0 0 0 0-22 15 15 0 0 0-29 4 9 9 0 0 0-1 18z" fill="#cfd8ff"/><g fill="#eef3ff"><circle cx="22" cy="50" r="3"/><circle cx="34" cy="54" r="3"/><circle cx="46" cy="50" r="3"/></g>',
+  storm: '<path d="M18 38h30a11 11 0 0 0 0-22 15 15 0 0 0-29 4 9 9 0 0 0-1 18z" fill="#cfd8ff"/><path d="M34 40l-8 12h8l-4 10 12-15h-8l4-7z" fill="#ffd36e"/>'
+};
+
+/* ---------- render a state object ---------- */
+function n(v, d = 0) { return v == null || isNaN(v) ? '--' : Number(v).toFixed(d); }
+function render(s) {
+  const c = s.cpu || {}, g = s.gpu || {};
+  $('cpuT').innerHTML = `${n(c.temp)}<sup>°</sup>`; $('gpuT').innerHTML = `${n(g.temp)}<sup>°</sup>`;
+  $('cpuT').classList.toggle('hot', c.temp >= 85); $('gpuT').classList.toggle('hot', g.temp >= 80);
+  $('cpuLoad').textContent = n(c.load); $('gpuLoad').textContent = n(g.load);
+  $('cpuClk').textContent = n(c.clock, 2); $('gpuClk').textContent = n(g.clock, 2);
+  $('cpuW').textContent = n(c.power); $('gpuW').textContent = n(g.power);
+  $('cpuL').style.width = (c.load || 0) + '%'; $('gpuL').style.width = (g.load || 0) + '%';
+  $('ram').textContent = s.ram ? `${n(s.ram.used, 1)} / ${n(s.ram.total)} GB` : '--';
+  $('vram').textContent = g.vram != null ? `${n(g.vram, 1)} GB` : '--';
+  $('fps').textContent = s.fps ? n(s.fps) : '--'; $('fps').parentElement.style.display = s.fps ? '' : 'none';
+  tEnergy = Math.max(0, Math.min(1, (Math.max(g.load || 0, (c.load || 0) * .6)) / 100));
+  const hot = Math.max(c.temp || 0, g.temp || 0);
+  tHeat = Math.max(0, Math.min(1, (hot - 55) / 30));
+
+  const m = s.media;
+  $('music').classList.toggle('idle', !m || !m.title);
+  if (m && m.title) {
+    $('title').textContent = m.title; $('artist').textContent = m.artist || '';
+    if (m.art) $('art').style.backgroundImage = `url("${m.art}")`;
+    $('prog').style.width = m.duration ? Math.min(100, m.position / m.duration * 100) + '%' : '0';
+  }
+
+  const w = s.weather;
+  if (w) {
+    $('wxT').textContent = `${n(w.temp)}°`; $('wxS').textContent = w.summary || '';
+    $('wxHL').textContent = `High ${n(w.hi)}°   Low ${n(w.lo)}°`; $('wxP').textContent = w.place || '';
+    $('wxI').innerHTML = ICON[w.icon] || ICON.cloud;
+  }
+
+  renderFantasy(s.fantasy);
+}
+
+/* ---------- fantasy lineup wheel ---------- */
+let FF = null, ffSig = '', wheelPos = 0, wheelTarget = 0, lastStep = performance.now();
+let chosenLeague = null; try { chosenLeague = localStorage.getItem('league'); } catch (e) {}
+function fmtPts(v) { return v == null ? '–' : (Math.round(v * 10) / 10).toFixed(1); }
+function renderFantasy(f) {
+  FF = f;
+  if (!f) { $('wheel').innerHTML = '<div class="ffmsg">Connect Sleeper to see your lineup</div>'; return; }
+  const idx = Math.max(0, f.leagues.findIndex(l => l.id === f.current));
+  $('lgName').textContent = (f.leagues[idx] || {}).name || '';
+  $('lgCount').textContent = f.leagues.length > 1 ? `${idx + 1} of ${f.leagues.length}` : '';
+  $('meName').textContent = f.me.name; $('oppName').textContent = f.opp ? f.opp.name : 'Bye';
+  $('mePts').textContent = f.me.points == null ? '--' : fmtPts(f.me.points); $('oppPts').textContent = f.opp ? fmtPts(f.opp.points) : '';
+  $('meSide').classList.toggle('ahead', f.opp && f.me.points > f.opp.points);
+  $('oppSide').classList.toggle('ahead', f.opp && f.opp.points > f.me.points);
+  $('week').textContent = `Week ${f.week}`;
+  const sig = f.current + ':' + f.starters.map(p => p.name).join();
+  if (sig !== ffSig) {  // lineup or league changed: rebuild rows
+    ffSig = sig; wheelPos = wheelTarget = 0;
+    $('wheel').innerHTML = '<div class="band"></div>' + f.starters.map((p, i) => `<div class="pl" id="pl${i}">
+      <div class="pos ${p.slot}">${p.slot === 'SUPER_FLEX' ? 'SF' : p.slot}</div>
+      <div><div class="nm"></div><div class="sub"></div></div><div class="fp"></div></div>`).join('');
+  }
+  f.starters.forEach((p, i) => {
+    const row = $('pl' + i); if (!row) return;
+    row.querySelector('.nm').textContent = p.name;
+    const sub = row.querySelector('.sub');
+    sub.innerHTML = [p.team, p.opp, p.status].filter(Boolean).map(x => `<span>${String(x).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</span>`).join('');
+    sub.classList.toggle('live', !!p.live);
+    const fp = row.querySelector('.fp');
+    fp.textContent = p.started ? fmtPts(p.pts) : '–';
+    fp.className = 'fp' + (p.live ? ' live' : p.started ? '' : ' wait');
+  });
+}
+function stepLeague(d) {
+  if (!FF || !FF.leagues.length) return;
+  const i = FF.leagues.findIndex(l => l.id === FF.current);
+  chosenLeague = FF.leagues[(i + d + FF.leagues.length) % FF.leagues.length].id;
+  try { localStorage.setItem('league', chosenLeague); } catch (err) {}
+  fetch('/api/league?id=' + encodeURIComponent(chosenLeague), { method: 'POST' }).catch(() => {});
+  if (!live) render(demo()); else setTimeout(poll, 600);
+}
+$('prev').addEventListener('click', () => stepLeague(-1));
+$('next').addEventListener('click', () => stepLeague(1));
+// mouse wheel over the fantasy section scrolls the lineup; auto-roll pauses for 8 s after
+let wheelLock = 0, pauseUntil = 0;
+document.querySelector('.ff').addEventListener('wheel', e => {
+  e.preventDefault();
+  const now = performance.now(); if (now < wheelLock) return; wheelLock = now + 140;
+  const n = FF && FF.starters ? FF.starters.length : 0;
+  wheelTarget = Math.max(0, Math.min(n - 1, Math.round(wheelTarget) + (e.deltaY > 0 ? 1 : -1)));
+  pauseUntil = now + 8000; lastStep = now;
+}, { passive: false });
+// cursor shows while the mouse moves, hides after 3 s of stillness
+let idleT; function wake() { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 3000); }
+addEventListener('mousemove', wake); wake();
+// reload by itself when the dashboard files are updated
+let ver = null;
+function spinWheel(now) {
+  const n = FF && FF.starters ? FF.starters.length : 0;
+  if (n) {
+    if (!reduced && now > pauseUntil && now - lastStep > 3200) {
+      wheelTarget = wheelTarget >= n - 1 ? 0 : wheelTarget + 1;  // at the bottom, glide back to the top
+      lastStep = now + (wheelTarget === 0 ? 1500 : 0);
+    }
+    wheelTarget = Math.max(0, Math.min(n - 1, wheelTarget));
+    wheelPos += (wheelTarget - wheelPos) * .075;
+    for (let i = 0; i < n; i++) {
+      const row = document.getElementById('pl' + i); if (!row) continue;
+      const off = i - wheelPos;
+      const a = Math.abs(off);
+      const y = 129 + off * 66;   // center slot of the 322px wheel
+      const sc = 1 - Math.min(a, 2.5) * .11;
+      row.style.transform = `translateY(${y}px) scale(${sc})`;
+      row.style.opacity = Math.max(0, 1 - a * .3).toFixed(3);
+    }
+  }
+  requestAnimationFrame(spinWheel);
+}
+requestAnimationFrame(spinWheel);
+
+/* ---------- data: live helper if running, otherwise sample data ---------- */
+const DEMO = { t0: Date.now() };
+function demo() {
+  const k = (Date.now() - DEMO.t0) / 1000, wave = (a, p) => (Math.sin(k / p) + 1) / 2 * a;
+  const gl = 35 + wave(60, 9);
+  return {
+    cpu: { temp: 46 + wave(22, 11), load: 18 + wave(40, 7), clock: 4.6 + wave(.5, 5), power: 55 + wave(60, 8) },
+    gpu: { temp: 41 + wave(30, 13), load: gl, clock: 2.4 + wave(.4, 6), power: 120 + gl * 2.2, vram: 5.2 + wave(2, 15) },
+    ram: { used: 11.6 + wave(2, 20), total: 32 }, fps: 140 + wave(30, 3),
+    media: { title: 'Midnight City', artist: 'M83', position: (k * 1.2) % 243, duration: 243 },
+    weather: { temp: 48, summary: 'Mostly clear', hi: 54, lo: 31, place: 'Brookville, PA', icon: 'night' },
+    fantasy: demoFantasy(k)
+  };
+}
+const DEMO_LEAGUES = {
+  d1: { name: 'Sunday Funday League', me: 'My Team', opp: 'Rival Squad', base: [62, 58], lineup: [
+    ['QB', 'Jalen Hurts', 'PHI', '@ GB', 'Q3 4:12', 1, 18.4], ['RB', 'Bijan Robinson', 'ATL', 'vs NO', 'Final', 0, 21.7],
+    ['RB', 'Jahmyr Gibbs', 'DET', '@ MIN', 'Q2 1:48', 1, 9.6], ['WR', "Ja'Marr Chase", 'CIN', 'vs BAL', 'Final', 0, 26.3],
+    ['WR', 'Puka Nacua', 'LAR', 'vs SF', 'Mon 8:15 pm', 0, null], ['TE', 'Brock Bowers', 'LV', '@ KC', 'Q3 4:12', 1, 7.2],
+    ['FLEX', 'Malik Nabers', 'NYG', 'vs DAL', 'Final', 0, 14.1], ['SUPER_FLEX', 'C.J. Stroud', 'HOU', '@ IND', 'Q2 1:48', 1, 11.8]] },
+  d2: { name: 'Dynasty Classic', me: 'My Team', opp: 'Defending Champs', base: [71, 80], lineup: [
+    ['QB', 'Josh Allen', 'BUF', 'vs MIA', 'Final', 0, 27.9], ['RB', 'Breece Hall', 'NYJ', '@ NE', 'Q4 6:30', 1, 12.4],
+    ['RB', 'Kyren Williams', 'LAR', 'vs SF', 'Mon 8:15 pm', 0, null], ['WR', 'Amon-Ra St. Brown', 'DET', '@ MIN', 'Q2 1:48', 1, 10.9],
+    ['WR', 'Garrett Wilson', 'NYJ', '@ NE', 'Q4 6:30', 1, 8.5], ['TE', 'Trey McBride', 'ARI', 'vs SEA', 'Final', 0, 13.0],
+    ['FLEX', 'Drake London', 'ATL', 'vs NO', 'Final', 0, 16.6]] }
+};
+let demoLeague = 'd1';
+function demoFantasy(k) {
+  if (chosenLeague && DEMO_LEAGUES[chosenLeague]) demoLeague = chosenLeague;
+  const L = DEMO_LEAGUES[demoLeague], tick = Math.floor(k / 6) * .3;
+  const starters = L.lineup.map(([slot, name, team, opp, status, live, pts]) => ({
+    slot, name, team, opp, status, live: !!live, started: pts != null, pts: pts == null ? null : pts + (live ? tick : 0) }));
+  return {
+    leagues: Object.entries(DEMO_LEAGUES).map(([id, l]) => ({ id, name: l.name })), current: demoLeague, week: 10,
+    me: { name: L.me, points: starters.reduce((a, p) => a + (p.pts || 0), 0) },
+    opp: { name: L.opp, points: L.base[1] + tick * 2 }, starters };
+}
+let live = false;
+async function poll() {
+  try {
+    const r = await fetch('/api/state', { cache: 'no-store' });
+    if (!r.ok) throw 0; const st = await r.json();
+    if (st.v) { if (ver && st.v !== ver) location.reload(); ver = st.v; }
+    render(st); live = true;
+  } catch (e) { live = false; render(demo()); }
+}
+setInterval(poll, 1000); poll();
+</script>
+</body>
+</html>

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hetty's Hideout idle</title>
+<style>
+@font-face { font-family: "Shoulders"; src: url("fonts/BigShouldersDisplay.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Barlow SC"; src: url("fonts/BarlowSemiCondensed-Regular.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Barlow SC"; src: url("fonts/BarlowSemiCondensed-Medium.woff2") format("woff2"); font-weight: 500; }
+@font-face { font-family: "Barlow SC"; src: url("fonts/BarlowSemiCondensed-SemiBold.woff2") format("woff2"); font-weight: 600; }
+:root { --night: #05061a; --ice: #00e5ff; --violet: #963cff; --orchid: #ff3cc8; --frost: #eef3ff; --mist: #a9b4d6; }
+html, body { margin: 0; height: 100%; background: var(--night); overflow: hidden; cursor: none; color: var(--frost);
+  font-family: "Barlow SC", sans-serif; font-weight: 500; }
+canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+#drift { position: fixed; inset: 0; transition: transform 40s linear; }
+.shadow { text-shadow: 0 .4vh 3vh rgba(5, 6, 26, .8); }
+section { display: none; }
+body.main #main, body.side #side, body.solo #main { display: block; }
+
+/* main monitor: the clock */
+#main { position: absolute; left: 7vw; top: 13vh; }
+#main .t { font-family: "Shoulders"; font-weight: 300; font-size: 34vh; line-height: .82; letter-spacing: .005em; font-variant-numeric: tabular-nums; }
+#main .t small { font-size: 9vh; font-weight: 400; color: var(--mist); margin-left: 1.2vh; }
+#main .d { font-size: 4.4vh; margin-top: 2.4vh; }
+#main .wx { font-size: 3.2vh; color: var(--mist); margin-top: 1.2vh; display: flex; gap: 2.2vh; }
+#main .wx b { color: var(--frost); font-weight: 600; }
+.sig { position: absolute; left: 7vw; bottom: 6vh; font-family: "Shoulders"; font-weight: 600; font-size: 3.4vh; letter-spacing: .08em; color: rgba(238, 243, 255, .5); }
+body.side .sig { display: none; }
+
+/* second monitor: music + every league */
+#side { position: absolute; inset: 9vh 6vw; }
+.np { display: flex; gap: 3.2vh; align-items: center; transition: opacity 1s; }
+.np.off { opacity: 0; }
+.np .art { width: 22vh; height: 22vh; border-radius: 1.6vh; flex: none; background: linear-gradient(135deg, var(--violet), var(--ice)) center/cover;
+  box-shadow: 0 2vh 6vh rgba(0, 0, 0, .55); }
+.np .title { font-size: 5vh; font-weight: 600; line-height: 1.05; }
+.np .artist { font-size: 3.2vh; color: var(--mist); margin-top: .6vh; }
+.np .bar { margin-top: 2vh; width: 40vw; max-width: 46vh; height: .45vh; border-radius: .3vh; background: rgba(238, 243, 255, .16); }
+.np .bar span { display: block; height: 100%; border-radius: .3vh; background: var(--frost); }
+.wk { margin-top: 6vh; font-size: 2.8vh; color: var(--mist); }
+.leagues { margin-top: 1.4vh; display: grid; grid-template-columns: 1fr 1fr; gap: 1.4vh 3vh; max-width: 110vh; }
+.lgc { padding: 1.6vh 2vh; border-radius: 1.4vh; background: rgba(5, 6, 26, .5); border: 1px solid rgba(169, 180, 214, .2);
+  backdrop-filter: blur(1.4vh); -webkit-backdrop-filter: blur(1.4vh); }
+.lgc .nm { font-size: 2.4vh; color: var(--mist); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 1vh; }
+.lgc .nm i { width: 1vh; height: 1vh; border-radius: 50%; background: var(--ice); box-shadow: 0 0 1.2vh var(--ice); flex: none; }
+.lgc .sc { display: flex; align-items: baseline; gap: 1.4vh; margin-top: .4vh; font-variant-numeric: tabular-nums; }
+.lgc .sc b { font-family: "Shoulders"; font-weight: 800; font-size: 5.4vh; line-height: 1; }
+.lgc .sc span { font-size: 2.4vh; color: var(--mist); }
+.lgc .sc em { font-style: normal; font-family: "Shoulders"; font-weight: 600; font-size: 3.6vh; color: var(--mist); margin-left: auto; }
+.lgc.ahead .sc b { color: var(--ice); text-shadow: 0 0 2.4vh rgba(0, 229, 255, .5); }
+.lgc.behind .sc b { color: #ffb3e9; }
+.lgc .opp { font-size: 2.1vh; color: var(--mist); margin-top: .2vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div id="drift">
+  <section id="main" class="shadow">
+    <div class="t" id="time"></div>
+    <div class="d" id="date"></div>
+    <div class="wx" id="wx"></div>
+  </section>
+  <section id="side" class="shadow">
+    <div class="np off" id="np"><div class="art" id="art"></div>
+      <div><div class="title" id="title"></div><div class="artist" id="artist"></div><div class="bar"><span id="prog"></span></div></div></div>
+    <div class="wk" id="wk"></div>
+    <div class="leagues" id="leagues"></div>
+  </section>
+  <div class="sig shadow">Hetty's Hideout</div>
+</div>
+<script>
+const Q = new URLSearchParams(location.search);
+const role = Q.get('role') || 'solo', GX = +Q.get('gx') || 0, GW = +Q.get('gw') || innerWidth;
+document.body.classList.add(role);
+const $ = id => document.getElementById(id);
+
+/* aurora, continuous across monitors: each screen draws its own slice of one wide sky */
+const sky = $('sky'), gl = sky.getContext('webgl', { antialias: false });
+const FRAG = `
+precision highp float;
+uniform vec2 res; uniform float gx; uniform float gw; uniform float t; uniform float energy; uniform float heat;
+vec3 pal(float s){
+  s = clamp(s,0.,1.)*4.;
+  vec3 c0=vec3(0.,.898,1.), c1=vec3(0.,.55,1.), c2=vec3(.31,.34,1.), c3=vec3(.59,.235,1.), c4=vec3(1.,.235,.784);
+  if(s<1.) return mix(c0,c1,s); if(s<2.) return mix(c1,c2,s-1.); if(s<3.) return mix(c2,c3,s-2.); return mix(c3,c4,s-3.);
+}
+float h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+void main(){
+  vec2 px = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y);
+  float X = (gx + px.x)/gw, u = X*6.2831853*2., y = px.y/res.y*480.;
+  vec3 col = mix(vec3(.016,.024,.07), vec3(.055,.03,.13), y/480.);
+  col += vec3(.16,.07,.27)*exp(-pow((y-470.4)/70.,2.))*(.6+.4*sin(X*3.14159));
+  vec3 hdr = vec3(0.);
+  for(int i=0;i<3;i++){
+    float fi=float(i);
+    float by = i==0?300.:(i==1?345.:262.);
+    float a1 = i==0?48.:(i==1?38.:30.), k1 = i==0?2.:(i==1?3.:1.), m1 = i==0?1.:(i==1?-1.:2.);
+    float a2 = i==0?22.:(i==1?18.:14.), k2 = i==0?5.:(i==1?7.:4.), m2 = i==0?-2.:(i==1?2.:-1.);
+    float ph = i==0?0.:(i==1?1.7:3.9), hup = i==0?120.:(i==1?85.:140.), st = (i==0?.85:(i==1?.65:.45));
+    float yc = by + a1*sin(k1*u+m1*t+ph) + a2*sin(k2*u+m2*t+ph*2.);
+    float d = y-yc;
+    float hu = hup*(.75+.25*sin(3.*u+2.*t+ph))*(.85+.45*energy);
+    float prof = d<0. ? exp(d/hu) : exp(-pow(d/10.,2.));
+    float edge = exp(-pow(d/7.,2.));
+    float rays = .62+.22*sin(17.*u+2.5*sin(2.*u+t)+3.*t+ph)+.12*sin(41.*u+1.5*sin(5.*u-t)-2.*t+ph*3.)+.06*sin(97.*u+t+ph);
+    float s1 = sin(u-t+ph); float pulse = .55+.45*s1*s1;
+    float inten = prof*rays*pulse*st*(.75+.55*energy);
+    float s = fract(X*.85 + fi*.22 + .12*sin(t*.5+ph));
+    s = 1.-abs(1.-2.*s);
+    s = mix(s, .75+.25*s, heat);
+    vec3 c = pal(s);
+    hdr += inten*c + edge*pulse*st*.55*(.55*c+.45);
+  }
+  // stars
+  vec2 g = floor(px/3.); float r = h21(g);
+  float star = step(.9972, r) * (.55+.45*sin(t*3.*h21(g+7.)+r*40.)) * (1.-y/480.*.6);
+  hdr += vec3(.85,.9,1.)*star*exp(-dot(hdr,vec3(.33))*4.);
+  col += 1.-exp(-1.25*hdr);
+  col *= .82+.18*pow(sin(X*3.14159),.6);
+  col += (h21(px+t)-.5)/255.*1.5;
+  gl_FragColor = vec4(col,1.);
+}`;
+const VERT = `attribute vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }`;
+function sh(t, src) { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+gl.linkProgram(prog); gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const U = n => gl.getUniformLocation(prog, n);
+function size() { sky.width = innerWidth; sky.height = innerHeight; gl.viewport(0, 0, sky.width, sky.height);
+  gl.uniform2f(U('res'), sky.width, sky.height); gl.uniform1f(U('gx'), GX); gl.uniform1f(U('gw'), GW); }
+addEventListener('resize', size); size();
+let energy = .2, heat = 0, tE = .2, tH = 0;
+// every screen uses the same clock so the slices stay in step
+function draw() {
+  energy += (tE - energy) * .02; heat += (tH - heat) * .01;
+  gl.uniform1f(U('t'), (Date.now() / 1000 % 43200) * .5236 * .45);
+  gl.uniform1f(U('energy'), energy); gl.uniform1f(U('heat'), heat);
+  gl.drawArrays(gl.TRIANGLES, 0, 3); requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+/* slow drift so nothing sits in one spot for long */
+function drift() { const k = Date.now() / 60000; $('drift').style.transform = `translate(${Math.sin(k * .7) * 1.4}vw, ${Math.cos(k * .5) * 1.6}vh)`; }
+setInterval(drift, 40000); drift();
+
+function tick() {
+  const d = new Date(); let h = d.getHours(); const m = String(d.getMinutes()).padStart(2, '0');
+  const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12;
+  $('time').innerHTML = `${h}:${m}<small>${ap}</small>`;
+  $('date').textContent = d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+}
+setInterval(tick, 1000); tick();
+
+const f1 = v => v == null ? '–' : (Math.round(v * 10) / 10).toFixed(1);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+async function poll() {
+  try {
+    const s = await (await fetch('/api/state', { cache: 'no-store' })).json();
+    const g = s.gpu || {}, c = s.cpu || {};
+    tE = Math.max(0, Math.min(1, Math.max(g.load || 0, (c.load || 0) * .6) / 100));
+    tH = Math.max(0, Math.min(1, (Math.max(c.temp || 0, g.temp || 0) - 55) / 30));
+    const w = s.weather;
+    $('wx').innerHTML = w ? `<span><b>${Math.round(w.temp)}°</b> ${esc(w.summary)}</span><span>High ${Math.round(w.hi)}°</span><span>Low ${Math.round(w.lo)}°</span><span>${esc(w.place)}</span>` : '';
+    const m = s.media;
+    $('np').classList.toggle('off', !m || !m.title);
+    if (m && m.title) {
+      $('title').textContent = m.title; $('artist').textContent = m.artist || '';
+      if (m.art) $('art').style.backgroundImage = `url("${m.art}")`;
+      $('prog').style.width = m.duration ? Math.min(100, m.position / m.duration * 100) + '%' : '0';
+    }
+    const all = s.matchups || [];
+    $('wk').textContent = all.length ? `Week ${all[0].week} across your leagues` : '';
+    $('leagues').innerHTML = all.map(x => {
+      const st = x.opp == null || x.me == null || x.me === x.opp ? '' : x.me > x.opp ? 'ahead' : 'behind';
+      return `<div class="lgc ${st}"><div class="nm">${x.live ? '<i></i>' : ''}${esc(x.name)}</div>
+        <div class="sc"><b>${f1(x.me)}</b><span>vs</span><em>${f1(x.opp)}</em></div>
+        <div class="opp">${esc(x.oppName || 'Bye week')}</div></div>`;
+    }).join('');
+  } catch (e) {}
+}
+setInterval(poll, 2000); poll();
+</script>
+</body>
+</html>
